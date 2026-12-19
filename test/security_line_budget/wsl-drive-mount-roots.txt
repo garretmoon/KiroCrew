@@ -1,0 +1,2 @@
++57
+`paths_wsl_profiles` lists the Windows profiles of every drive the mount table shows WSL mounted from its bare drive through DrvFs, wherever the automount root and the drive letter put it, beside the fixed `/mnt/c/Users`: one function reads `/proc/self/mountinfo`, the per-folder listing keeps one in-flight slot per users folder and drops a finished one whose folder left the table, a drive's users folder is listed only when a stat shows it on the device the table records for that drive, and the facade manifest names the three new names.

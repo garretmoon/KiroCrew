@@ -1187,10 +1187,13 @@ if TYPE_CHECKING:  # every owner-defined name in _EXPORTS, for type checkers and
         caller_canonicalised,
     )
     from kiro_crew.security.paths_wsl_profiles import (  # noqa: F401
+        _MOUNTINFO,
         _WSL_LISTING_LOCK,
         _WSL_WINDOWS_USERS,
+        _listed_profiles,
         _profiles_under,
         _wsl_listing,
+        _wsl_users_folders,
         _wsl_windows_profiles,
     )
 if TYPE_CHECKING:  # names it serves from outside its owners, from their homes
