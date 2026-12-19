@@ -105,6 +105,39 @@ async def _delete_orphan_kiro_session(session_id: str) -> None:
             logger.debug("rewind: could not delete %s: %s", candidate, exc)
 
 
+def _rotated(conv_log, key: str) -> bool:
+    """Whether a rewind of this chat refuses because rotation archived some of its rows. BLOCKING.
+
+    A chat that rotated keeps its oldest rows in the archive, and slot detail
+    counts them in the positions a rewind is sent in. Neither an index nor a
+    ``ts`` places a row against the archive safely (rows can be redacted, and
+    stamps follow the clock that wrote them, not the row order), so every
+    rewind of a rotated chat refuses. Any error reading that state refuses
+    too: the guard fails closed, never a 500 and never a rewind it cannot
+    vouch for.
+    """
+    from kiro_crew.dashboard.archived_prefix import count
+
+    if conv_log is None:
+        return False
+    try:
+        return count(conv_log, key) != 0
+    except Exception:  # noqa: BLE001 - unreadable rotation state refuses the rewind
+        logger.warning("rewind: rotation state of %s unreadable", key, exc_info=True)
+        return True
+
+
+def _rotated_chat_refusal() -> web.Response:
+    return web.json_response(
+        {
+            "error": "this chat moved its older messages to an archive, and editing "
+            "a message in it is not supported yet; fork the chat to edit it",
+            "code": "rewind_rotated_chat",
+        },
+        status=409,
+    )
+
+
 def _native_fork_point(prefix: list[dict]) -> str:
     """The native message id the retained *prefix* ends on, or ``""``.
 
@@ -226,6 +259,10 @@ async def api_chat_slot_rewind(request: web.Request) -> web.Response:
         keep_children = state.sessions is not None and await subagents_attached_async(
             state, slot, probed_session_key, "chat.rewind"
         )
+        # Also before the checks below: no await may sit between them and the
+        # dispatch reservation.
+        if await asyncio.to_thread(_rotated, state.conversation_log, slot_history_key(slot)):
+            return _rotated_chat_refusal()
         if slot.running:
             return web.json_response({"error": "slot is running"}, status=409)
         if slot.is_closing:
@@ -470,6 +507,7 @@ async def api_chat_slot_rewind(request: web.Request) -> web.Response:
         # refuses a valid cursor (``since < base``) or repeats rows. The save has
         # no contract on this one, so it travels only to the commit.
         pre_await_disk_older_durable_count = slot._disk_older_durable_count
+        pre_await_disk_older_rotated_rows = slot._disk_older_rotated_rows
         # Row identities on the LIVE slot at the boundary. A workflow or cron
         # completion appends WITHOUT taking ``slot._lock`` (``workflow_inject``
         # calls ``append_and_surface`` straight on the event loop), so a
@@ -881,9 +919,11 @@ async def api_chat_slot_rewind(request: web.Request) -> web.Response:
                 # what makes the three agree. The durable position base moves with
                 # it, for the same reason and on the same rows -- leaving it
                 # advanced would count a row as having left the front while it is
-                # back in the window. Both are no-ops when nothing trimmed.
+                # back in the window, and the base's rotated part goes back
+                # with it. All three are no-ops when nothing trimmed.
                 slot._disk_older_count = pre_await_disk_older_count
                 slot._disk_older_durable_count = pre_await_disk_older_durable_count
+                slot._disk_older_rotated_rows = pre_await_disk_older_rotated_rows
                 # ``_disk_window_len`` is deliberately NOT corrected here, and the
                 # direction is the whole argument. The save stamps it absolutely, so a
                 # trim BEFORE the stamp has its decrement erased and a trim AFTER it

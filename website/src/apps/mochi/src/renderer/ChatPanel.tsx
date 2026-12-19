@@ -777,28 +777,45 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ onToggleWatch, watchPanelV
       const editTsStr = editingTs
       setEditingTs(null)
       setIsWaiting(true)
-      // Remove messages from the edited point onward in local state. This is
-      // display-only until the next mount re-reads the gateway, which rebuilds
-      // the authoritative transcript either way — so a refusal does NOT restore
-      // the slice: a fallback send that was actually delivered (an `unknown`
-      // transport outcome) must keep its post-send state, and re-adding the
-      // edited-from rows there would duplicate a turn the gateway already ran
-      // (GPT F3). The composer draft, which the gateway never saw on a definite
-      // refusal, is the only thing worth handing back.
+      // The edited message and the rows after it stay on screen until the
+      // gateway takes the edit: a refusal then has nothing to put back. On
+      // success only the rows that were shown at submit time are cut, so a
+      // reply that already streamed in is kept.
       const editTsNum = parseInt(editTsStr)
-      setMessages(prev => {
-        const idx = prev.findIndex(m => m.role === 'user' && m.timestamp === editTsNum)
-        return idx >= 0 ? prev.slice(0, idx) : prev
-      })
-      setAllHistory(prev => {
-        const idx = prev.findIndex(m => m.role === 'user' && m.timestamp === editTsNum)
-        return idx >= 0 ? prev.slice(0, idx) : prev
-      })
-      setTimeout(() => {
-        scrollerRef.current?.scrollTo({ top: scrollerRef.current!.scrollHeight, behavior: 'smooth' })
-      }, 50)
-      wasNearBottomRef.current = true
+      const cutFrom = (rows: ChatMessage[]) => {
+        const idx = rows.findIndex(m => m.role === 'user' && m.timestamp === editTsNum)
+        return idx >= 0 ? rows.slice(idx).map(m => m.id) : []
+      }
+      const cut = new Set([...cutFrom(messages), ...cutFrom(allHistory)])
+      // A refusal ran nothing, so the edit goes back to the composer, but only
+      // when the user has not typed or picked something else meanwhile: a newer
+      // draft must not be sent as an edit of the older message.
+      const restoreEdit = () => {
+        const now = inputRef.current?.value ?? ''
+        if (now !== '' && now !== text) return
+        setInput(text)
+        setEditingTs((prev) => prev ?? editTsStr)
+      }
       const result = await api?.editResend?.(text, editTsStr)
+      if (result?.ok) {
+        setMessages(prev => prev.filter(m => !cut.has(m.id)))
+        setAllHistory(prev => prev.filter(m => !cut.has(m.id)))
+        setTimeout(() => {
+          scrollerRef.current?.scrollTo({ top: scrollerRef.current!.scrollHeight, behavior: 'smooth' })
+        }, 50)
+        wasNearBottomRef.current = true
+      }
+      if (result?.refused) {
+        // The gateway refused the edit itself (a chat whose history was
+        // rotated): a plain send would run a turn the user did not ask for.
+        // Nothing was sent, so the edit and the draft go back and the reason
+        // shows.
+        setIsWaiting(false)
+        setTurnActive(false)
+        restoreEdit()
+        setSendError(i18nT('pages.chatPage.send_failed_with_error', { error: result.message || '' }))
+        return
+      }
       if (!result?.ok) {
         // Fallback: send as a normal message. `sendMessage` echoes the turn
         // itself (and retracts that echo on a definite refusal), so nothing is
@@ -815,7 +832,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ onToggleWatch, watchPanelV
         } catch (err) {
           setIsWaiting(false)
           setTurnActive(false)
-          // Restore the draft ONLY for a DEFINITE refusal (nothing was sent):
+          // Restore the edit ONLY for a DEFINITE refusal (nothing was sent):
           // `isDefiniteRefusal` is true for ANY `SendRefusedError`/tagged slot
           // refusal — including a non-2xx whose body is not JSON (an aiohttp 500
           // or proxy 502 page), where the reason is `undefined`. The earlier
@@ -828,7 +845,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ onToggleWatch, watchPanelV
           // executes an already-run, side-effecting turn a SECOND time — leave
           // it cleared there.
           if (isDefiniteRefusal(err)) {
-            setInput((prev) => (prev ? prev : text))
+            restoreEdit()
           }
           setSendError(sendFailureMessage(err))
         }

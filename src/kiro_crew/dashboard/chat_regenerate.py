@@ -767,6 +767,17 @@ async def api_chat_slot_edit_resend(request: web.Request) -> web.Response:
 
     await _crew_pause.ensure_loaded()
     async with slot._lock:
+        # The rewind route's rotated-chat guard, on this sibling door: the cut
+        # below places the edited row by the window alone, which cannot vouch
+        # for rows a rotation moved to the archive. It awaits a store read, so
+        # it runs BEFORE the re-authorization and the busy check: a send that
+        # starts during the read is then refused below instead of having its
+        # task handle replaced.
+        from kiro_crew.dashboard.chat_rewind import _rotated, _rotated_chat_refusal
+
+        if await asyncio.to_thread(_rotated, state.conversation_log, slot_history_key(slot)):
+            return _rotated_chat_refusal()
+
         # Reading the body above was an await, and ``linked_session_key`` can
         # be rebound on an already-live slot by a cron or workflow injection, so
         # a slow caller can be authorized against its own session and land on
@@ -801,7 +812,7 @@ async def api_chat_slot_edit_resend(request: web.Request) -> web.Response:
         )
         if attached is not None:
             return attached
-        # The probe awaited a store read: a Pause all that landed meanwhile would
+        # The probes awaited store reads: a Pause all that landed meanwhile would
         # drop the edited turn at dispatch after the history was already cut.
         if _crew_paused(slot):
             return _crew_paused_response(slot)

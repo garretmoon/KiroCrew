@@ -868,7 +868,12 @@ def _save_slot_to_history(
                 if slot._disk_older_generation == prefix_generation and (
                     messages is None or not rotated_out
                 ):
-                    slot._disk_older_count = max(0, slot._disk_older_count - rotated_out)
+                    moved = min(rotated_out, slot._disk_older_count)
+                    slot._disk_older_count -= moved
+                    # The position base keeps counting the rows the rotation
+                    # moved (``_disk_older_durable_count`` does not move), and
+                    # this part of it records them.
+                    slot._disk_older_rotated_rows += moved
                     slot._disk_older_generation = _post_write_generation
                 # How many window messages are now on disk, so memory trimming can
                 # safely fold leading window messages into the frozen prefix.
