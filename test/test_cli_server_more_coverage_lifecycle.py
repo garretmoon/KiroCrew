@@ -1028,7 +1028,7 @@ class TestGateway:
             saved = 0
 
         monkeypatch.setattr(cli_server, "KiroCrewConfig", _Cfg)
-        monkeypatch.setattr("kiro_crew.cli._node_ok", lambda: True)
+        monkeypatch.setattr("kiro_crew.cli._node_ok", lambda **_: True)
         return captured, _Cfg
 
     def test_flags_are_forwarded_to_run_gateway(self, gw) -> None:
@@ -1082,10 +1082,20 @@ class TestGateway:
 
     def test_stale_node_triggers_ensure_node(self, gw, monkeypatch) -> None:
         calls: list[str] = []
-        monkeypatch.setattr("kiro_crew.cli._node_ok", lambda: False)
-        monkeypatch.setattr("kiro_crew.cli._ensure_node", lambda *a: calls.append("ensured"))
+        monkeypatch.setattr("kiro_crew.cli._node_ok", lambda **_: False)
+        monkeypatch.setattr("kiro_crew.cli._ensure_node", lambda *a, **_: calls.append("ensured"))
         asyncio.run(cli_server._gateway(no_dashboard=True))
         assert calls == ["ensured"]
+
+    def test_the_node_probe_runs_off_the_event_loop(self, gw, monkeypatch) -> None:
+        """A timed-out probe waits for its tree to stop, a wait that must not freeze the loop."""
+        from kiro_crew.atomic_write import on_event_loop
+
+        seen: list[bool] = []
+        monkeypatch.setattr("kiro_crew.cli._node_ok", lambda **_: seen.append(on_event_loop()))
+        monkeypatch.setattr("kiro_crew.cli._ensure_node", lambda **_: seen.append(on_event_loop()))
+        asyncio.run(cli_server._gateway(no_dashboard=True))
+        assert seen == [False, False]
 
     def test_mise_activation_is_logged_when_it_changes_the_env(
         self, gw, monkeypatch, caplog

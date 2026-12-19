@@ -861,7 +861,7 @@ class TestNoCronsFlag:
         # so both seams are pinned, as are the dist-symlink and launchd reconcile
         # steps that would otherwise touch the install tree.
         monkeypatch.setattr(cli_server, "activate_mise", lambda: [])
-        monkeypatch.setattr("kiro_crew.cli._node_ok", lambda: True)
+        monkeypatch.setattr("kiro_crew.cli._node_ok", lambda **_: True)
         monkeypatch.setattr(cli_server, "ensure_dev_dist_symlink", lambda: tmp_path / "dist")
         monkeypatch.setattr(cli_server, "_should_reconcile_launchd_launcher", lambda: False)
         with patch("kiro_crew.cli_server.config_path") as mock_cp, patch(
