@@ -142,6 +142,30 @@ describe('SharedCrewsCards', () => {
     expect(open).toHaveBeenCalledWith('ep-1')
   })
 
+  it('says connecting, not offline, in the tooltip and description of a row whose host is connecting', async () => {
+    withBridge()
+    vi.spyOn(api, 'relayViewerCrews').mockResolvedValue({
+      crews: [
+        // The host renews its lease, so it is up, but its tunnel is not yet.
+        crew({ endpointId: 'ep-2', name: 'Build box', relayConnectionStatus: 'NOT_CONNECTED', lastSeenAt: null }),
+        crew({ endpointId: 'ep-3', name: 'Data pipeline', presence: 'NOT_CONNECTED', relayConnectionStatus: 'NOT_CONNECTED' }),
+      ],
+    })
+    renderWithProviders(<SharedCrewsCards />)
+    await screen.findAllByTestId('shared-crew-row')
+    const connecting = screen.getByRole('button', { name: 'Open Build box' })
+    expect(connecting).toHaveAttribute('title', 'connecting · usually under a minute')
+    expect(connecting).toHaveAccessibleDescription('connecting · usually under a minute')
+    // The connecting status wraps, so a translated wait is never cut off; an offline one still truncates.
+    const connectingLine = document.getElementById(connecting.getAttribute('aria-describedby') ?? '')
+    expect(connectingLine).not.toHaveClass('truncate')
+    expect(connectingLine).toHaveClass('break-words')
+    const offline = screen.getByRole('button', { name: 'Open Data pipeline' })
+    expect(offline).toHaveAttribute('title', 'This Crew is offline.')
+    expect(offline).not.toHaveAttribute('aria-describedby')
+    expect(within(offline).getByText('offline')).toHaveClass('truncate')
+  })
+
   it('keeps the person\'s own Crews out of Shared with me', async () => {
     withBridge()
     vi.spyOn(api, 'relayViewerCrews').mockResolvedValue({
