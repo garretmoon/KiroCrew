@@ -42,7 +42,7 @@ from kiro_crew.dashboard.chat_utils_injected_rows import (
     AUTOMATION_STEER_WIRE_KEY,
     TEXT_INJECTED_META_KEY,
 )
-from kiro_crew.dashboard.deny_override import note_steer
+from kiro_crew.dashboard.deny_override import note_steer, unnote_steer
 from kiro_crew.dashboard.slot_queue_repository import (
     ATTACHMENT_META_KEYS,
     PUT_BACK_KEY,
@@ -436,6 +436,7 @@ async def steer_into_running_turn(
     delivery_id: str | None = None,
     responsive: bool = False,
     nudge_meta: dict | None = None,
+    loop_wake: bool | None = None,
     automation_origin: bool = False,
     banner: str = "",
     relay_meta: dict | None = None,
@@ -544,8 +545,8 @@ async def steer_into_running_turn(
     draws as the nudge chip rather than a bubble the person typed. It
     implies ``user_origin=False``. A requeue stamps it on the queue entry
     (``AUTOMATION_STEER_META``), so the drained row is a ``nudge`` row too and
-    never merges into a person's queued text. Absent for every other caller,
-    which keeps their rows unchanged.
+    never merges into a person's queued text. ``loop_wake=False`` (a resource
+    wake) still ends the turn's chat mode as a foreign steer does.
 
     ``automation_origin`` is a sound-only fact established by the server. A peer
     session's ``session_send`` passes it explicitly; ``nudge_meta`` implies it. An app actor alone says who routed the steer, not
@@ -795,7 +796,8 @@ async def steer_into_running_turn(
         # Text not the owner's (a peer's, an app's, a channel user with a dashboard token) may not
         # make a crew-scoped read, and may end the turn's deny-rule chat mode (``note_steer``).
         slot._turn_owner_sent = False
-        note_steer(slot, loop_wake=nudge_meta is not None, state=state)
+    loop_wake = nudge_meta is not None if loop_wake is None else loop_wake
+    steer_mark = None if owner_origin else note_steer(slot, loop_wake=loop_wake, state=state)
     if admission is not None:
         slot._steer_admissions[message] = admission
     if (
@@ -1002,6 +1004,7 @@ async def steer_into_running_turn(
             slot._steer_act_now.discard(message)
             slot._steer_decision_strips.pop(message, None)
             slot._steer_automation.pop(message, None)
+            unnote_steer(slot, steer_mark, state=state)  # no text of it reached the turn
             return STEER_UNAVAILABLE
         if stopped:
             # Still registered means the teardown has not run yet and will

@@ -397,6 +397,7 @@ class _ChatSlot:
         "_turn_foreign_steered",
         "_turn_mode_opener",
         "_others_wrote",
+        "_foreign_steer_marks",
         "_turn_channel_origin",
         "_turn_run_from_channel",
         "_turn_user_sent",
@@ -825,6 +826,7 @@ class _ChatSlot:
     _turn_foreign_steered: bool
     _turn_mode_opener: bool
     _others_wrote: bool
+    _foreign_steer_marks: int
     _turn_channel_origin: bool
     _turn_run_from_channel: bool
     _turn_user_sent: bool

@@ -344,7 +344,7 @@ def note_turn_opener(
         slot._others_wrote = True
 
 
-def note_steer(slot: Any, *, loop_wake: bool, state: Any = None) -> None:
+def note_steer(slot: Any, *, loop_wake: bool, state: Any = None) -> tuple[int, bool] | None:
     """Record text that is not the owner's steered into *slot*'s running turn.
 
     It ends the turn's chat mode (``_turn_foreign_steered``) and marks the chat
@@ -355,12 +355,35 @@ def note_steer(slot: Any, *, loop_wake: bool, state: Any = None) -> None:
     With *state*, a chat whose own YOLO does not reach the narrowed turn has its
     stored session policy re-derived at once, so the ``"auto"`` its sub-agents
     inherit goes before the steered text can ask for a spawn.
+
+    Returns the mark :func:`unnote_steer` takes back when the client refuses the
+    steer, or None when nothing was marked.
     """
     others = getattr(slot, "_others_wrote", False) is True
     if not loop_wake or others or not _crew_is_owners_alone():
+        before = getattr(slot, "_turn_foreign_steered", False) is True
+        marks = getattr(slot, "_foreign_steer_marks", 0) + 1
+        slot._foreign_steer_marks = marks
         slot._turn_foreign_steered = slot._others_wrote = True
         if state is not None:
             _resync_narrowed_chat_yolo(state, slot)
+        return marks, before
+    return None
+
+
+def unnote_steer(slot: Any, mark: tuple[int, bool] | None, *, state: Any = None) -> None:
+    """Take back *mark* (:func:`note_steer`) for a steer whose text never reached the turn.
+
+    The turn follows the chat's mode again, unless a later steer marked *slot*,
+    whose narrowing stands. ``_others_wrote`` stays set: other work (a channel's
+    workflow run) may have set it meanwhile, and keeping it only keeps the chat's
+    later background turns and sub-agents refused.
+    """
+    if mark is None or getattr(slot, "_foreign_steer_marks", 0) != mark[0]:
+        return
+    slot._turn_foreign_steered = mark[1]
+    if state is not None:
+        _resync_narrowed_chat_yolo(state, slot)
 
 
 def _resync_narrowed_chat_yolo(state: Any, slot: Any) -> None:

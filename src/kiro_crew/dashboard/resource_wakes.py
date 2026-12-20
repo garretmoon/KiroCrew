@@ -503,7 +503,7 @@ class ResourceWakeDispatcher:
                 state,
                 slot,
                 text,
-                session_deliver.resource(server_label(server), meta.id),
+                session_deliver.resource(server_label(server), meta.id, steer=meta.steer),
                 admission=session_control.containment_meta(state, slot),
             )
         except asyncio.CancelledError:
@@ -533,9 +533,18 @@ class ResourceWakeDispatcher:
                 self._missed.discard(key)
             return
         newer = self._pending.get(key)
-        if newer is not None and newer.task is None:
-            self._pending.pop(key, None)
-        self._missed.discard(key)
+        if meta.steer:
+            # A steer's await is a window the queued path does not have: a
+            # reconnect's may-have-changed wake, or a resubscribe's first wake,
+            # folded in during it is not covered by this wake and stays owed.
+            if self._subscription_is_current(key, meta.id):
+                if newer is not None and newer.task is None and not newer.may_have_changed:
+                    self._pending.pop(key, None)
+                self._missed.discard(key)
+        else:
+            if newer is not None and newer.task is None:
+                self._pending.pop(key, None)
+            self._missed.discard(key)
         try:
             state.push_slots_update()
         except Exception as exc:  # noqa: BLE001 - a stale sidebar is all this costs

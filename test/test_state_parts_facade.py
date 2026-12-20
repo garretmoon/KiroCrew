@@ -755,6 +755,7 @@ _BASE_SLOT_DEFAULTS: dict[str, tuple[str, str | None]] = {
     "_turn_foreign_steered": ("value", "False"),
     "_turn_mode_opener": ("value", "False"),
     "_others_wrote": ("value", "False"),
+    "_foreign_steer_marks": ("value", "0"),
     "_turn_channel_origin": ("value", "False"),
     "_turn_run_from_channel": ("value", "False"),
     "_turn_generation": ("value", "0"),

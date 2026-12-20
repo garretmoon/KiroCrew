@@ -55,6 +55,8 @@ def resource_subscribe(name: str, args: dict[str, Any]) -> str:
     if err:
         return err
     payload = {k: args.get(k) for k in ("server", "uri", "instruction")}
+    if args.get("steer") is not None:
+        payload["steer"] = args.get("steer")
     d = mcp_core._post(
         "/api/resource-subscriptions", payload, session_key=sk, timeout=_SUBSCRIBE_TIMEOUT_S
     )

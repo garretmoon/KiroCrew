@@ -458,6 +458,9 @@ def init_ladder_fields(self: _ChatSlot) -> None:
     # was made: the chat's background turns then keep today's deny-rule refusal
     # (`deny_override.note_turn_opener`). In memory only; a restored slot starts True.
     self._others_wrote = False
+    # How many times `deny_override.note_steer` marked this slot, so a refused
+    # steer's take-back (`unnote_steer`) leaves a later steer's mark standing.
+    self._foreign_steer_marks = 0
     # The running turn's OPENER provenance: True while a turn a channel message
     # opened (`_run_chat(_directive_channel_origin=True)`) is in flight. Set at
     # the turn's outermost start and cleared at its end, beside

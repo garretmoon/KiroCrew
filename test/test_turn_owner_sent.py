@@ -270,7 +270,7 @@ async def test_a_steer_that_is_not_the_owners_clears_the_running_turns_mark(
     slot._turn_user_sent = True
     slot._turn_owner_sent = True
     client = MagicMock(supports_steer=True, steer_needs_loss_recovery=False)
-    client.steer = AsyncMock(return_value=None)
+    client.steer = AsyncMock(return_value=True)  # accepted: a refusal takes the mark back
     slot._acp_client = client
     await chat_delivery.steer_into_running_turn(
         MagicMock(), slot, "read the other crew's chat", user_origin=True, owner_origin=owner_origin
@@ -301,7 +301,7 @@ async def test_a_loop_wake_steer_under_shared_crew_ends_the_chats_mode(
     slot = _ChatSlot("chat-1")
     slot._turn_owner_sent = True
     client = MagicMock(supports_steer=True, steer_needs_loss_recovery=False)
-    client.steer = AsyncMock(return_value=None)
+    client.steer = AsyncMock(return_value=True)  # accepted: a refusal takes the mark back
     slot._acp_client = client
     await chat_delivery.steer_into_running_turn(
         MagicMock(), slot, "wake", nudge_meta={"cycle": 1, "loop_id": "loop-1"}
@@ -321,7 +321,7 @@ async def test_a_loop_wake_steer_on_a_marked_chat_ends_the_chats_mode(monkeypatc
     slot._turn_owner_sent = True
     slot._others_wrote = True
     client = MagicMock(supports_steer=True, steer_needs_loss_recovery=False)
-    client.steer = AsyncMock(return_value=None)
+    client.steer = AsyncMock(return_value=True)  # accepted: a refusal takes the mark back
     slot._acp_client = client
     await chat_delivery.steer_into_running_turn(
         MagicMock(), slot, "wake", nudge_meta={"cycle": 1, "loop_id": "loop-1"}
