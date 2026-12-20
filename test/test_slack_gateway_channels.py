@@ -269,13 +269,20 @@ class TestConnectSlackResilience:
         orch = _make_orchestrator()
         orch._socket_client = None
         assert await orch._connect_slack() is False
+        # No Slack of its own: a Bot's app keeps its own workspace's records.
+        from kiro_crew.slack import enterprise
+
+        assert enterprise.runs_own_slack() is False
 
     @pytest.mark.asyncio
     async def test_returns_true_on_successful_connect(self, capsys):
+        from kiro_crew.slack import enterprise
+
         orch = _make_orchestrator()
         orch._socket_client = MagicMock()
         orch._socket_client.connect = AsyncMock()
         assert await orch._connect_slack() is True
+        assert enterprise.runs_own_slack() is True
         orch._socket_client.connect.assert_awaited_once()
         assert "connected to Slack" in capsys.readouterr().out
 

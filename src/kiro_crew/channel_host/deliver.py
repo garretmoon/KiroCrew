@@ -296,6 +296,7 @@ async def deliver_to_session(
     *,
     trusted: bool = False,
     hold_under_grants: bool = False,
+    on_turn: Callable[[Any], None] | None = None,
 ) -> bool:
     """True when *text* started a turn in the session; False to retry later.
 
@@ -312,6 +313,10 @@ async def deliver_to_session(
     Kiro Workflows can run (``boot``) or in a chat whose session was started with
     the workflow tools. Otherwise a chat message does not: the mark on its turn
     decides what it takes.
+
+    *on_turn*, when given, is called with the slot once *text* started a turn of
+    its own (not when it was queued), before anything awaits, so the slot's running
+    task is that turn.
     """
     from kiro_crew import crew_pause
     from kiro_crew.dashboard import session_deliver
@@ -377,6 +382,8 @@ async def deliver_to_session(
     )
     if outcome not in (session_deliver.DELIVERED_TURN, session_deliver.DELIVERED_QUEUED):
         return False
+    if on_turn is not None and outcome == session_deliver.DELIVERED_TURN:
+        on_turn(slot)
     # The started turn's user row (or the queue entry) is in memory only until a
     # flush; the source drops the message once this returns, so it goes to disk
     # first. It is in the slot now, so a failed write is retried here, never

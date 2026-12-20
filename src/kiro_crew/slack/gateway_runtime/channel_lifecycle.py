@@ -272,13 +272,15 @@ async def _connect_slack(self: GatewayOrchestrator) -> bool:
             maintenance_executor(), _channel_transport_permitted, "slack"
         )
         return connect_relay_door(self, permitted)
-    from kiro_crew.slack.enterprise import note_workspace_connected
+    from kiro_crew.slack.enterprise import note_own_slack, note_workspace_connected
 
     # Not connected until the connect below returns: a workspace that passed
     # ``auth.test`` names nobody's ids while this Slack is down, disabled or denied.
     note_workspace_connected(False)
     if not self._socket_client:
         return False
+    # A socket of its own: while it is down, the records' workspace is unknown.
+    note_own_slack()
     loop = asyncio.get_running_loop()
     slack_permitted = await loop.run_in_executor(
         maintenance_executor(), _channel_transport_permitted, "slack"

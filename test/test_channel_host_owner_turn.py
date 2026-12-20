@@ -699,3 +699,37 @@ async def test_a_listed_sender_the_owner_granted_nothing_gets_no_turn_in_the_bot
     user_rows = [m for m in slot.messages if m.get("role") == "user"]
     assert len(user_rows) == 1 and user_rows[0]["content"].startswith("[Channel message, owner]")
     client.approve_tool.assert_awaited_once_with("req-cov-1")
+
+
+@pytest.mark.asyncio
+async def test_the_owners_message_records_the_turn_it_started_as_the_owners_opener(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The ``permissions`` tool's opener names the very turn the owner's message
+    started (the slot's running task then), on this door, never a queued one."""
+    from kiro_crew.slack import permission_cards
+
+    noted: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        permission_cards, "note_bot_opener", lambda key, **kw: noted.append({"key": key, **kw})
+    )
+    # The records are this workspace's (the workspace rule has its own tests).
+    monkeypatch.setattr(
+        "kiro_crew.slack.sender_label.records_hold", lambda workspace, entry_owner="": True
+    )
+    state, client = _runner_state(tmp_path)
+    slot = _granting(state, "trust")
+    _set_stream(client, [_permission(tool_input=_LS), _complete()])
+
+    async with _host_delivery(monkeypatch, tmp_path, state, slot) as host_deliver:
+        assert await host_deliver(_message(OWNER)) is True
+        assert len(noted) == 1 and noted[0]["task"] is slot.task
+        await _turn_ended(slot)
+        # A granted sender's message opens nothing.
+        assert await host_deliver(_message(OTHER)) is True
+        await _turn_ended(slot)
+
+    (opened,) = noted
+    assert opened["door"] == (SERVER, "momo")
+    assert (opened["channel"], opened["thread_ts"]) == ("D1", "171.1")
+    assert opened["is_owner"](OWNER) and not opened["is_owner"](OTHER)
