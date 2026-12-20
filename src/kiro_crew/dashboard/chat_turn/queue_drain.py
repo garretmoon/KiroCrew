@@ -1823,7 +1823,9 @@ async def _start_next_queued_turn(
     # wake id, skip the stale-wake guard, and remove a paused loop record a
     # person kept. Read from the live entry only (the entry carries a `kind`, so
     # it never persists), so forged wake authority cannot ride in from disk.
-    if is_automation_notice:
+    # A patrol-model hand-off's rerun of its wake carries the same marks
+    # (``chat_turn.patrol_model._wake_provenance``).
+    if is_automation_notice or is_recovery:
         for item in consumed:
             _meta = item.get("meta")
             if isinstance(_meta, dict) and _meta.get(REFUSAL_SELF_WAKE_META_KEY) is True:
