@@ -817,8 +817,9 @@ def _run_stdio_dispatch_loop(
                         f"gateway is locked until Kiro is signed in (gateway_locked), "
                         f"so session {_policy_session}'s tool policy could not be "
                         f"read. Refusing the call rather than ignoring an operator's "
-                        f"exclusion list; sign in with kiro-cli on the gateway host "
-                        f"and the call succeeds once the gateway reopens."
+                        f"exclusion list; sign in with your organization on the "
+                        f"gateway's sign-in screen and the call succeeds once the "
+                        f"gateway reopens."
                     )
                 elif _policy.unresolved == "resolution_failed":
                     # The exception class only; its message stays in the audit log.

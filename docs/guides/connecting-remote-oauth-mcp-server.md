@@ -22,9 +22,12 @@ that page; it does not tell them to edit `kirocrew.json` or run `jq`/`sed` on it
 3. Start a session — nothing useful is *printed*.
 4. For a custom server, click **Authorize** on the banner Kiro Crew raises in
    chat. For a curated provider such as Miro, use its Connections card or the
-   MCP table's **Sign in** action instead.
-5. Complete the browser flow, then **drain the warm pool** and start a fresh
-   session — a new chat alone can reuse a pre-authentication process.
+   MCP table's **Sign in** action instead, unless the card says chats sign in
+   separately; then authorize from the chat's banner.
+5. Complete the browser flow, then check for the tools in the chat you
+   authorized from: on Kiro Agent the sign-in resets the server in that
+   session. If they are still missing, see
+   [Tools register only in a fresh session](#tools-register-only-in-a-fresh-session).
 
 If the browser step fails closed with a "credential or exfiltration pattern"
 error, the provider's authorization host is not on Kiro Crew's recognized set
@@ -447,15 +450,16 @@ spec itself (see
 
 ## Tools register only in a fresh session
 
-A newly authenticated MCP server's tools become available only in a **new
-session**. Kiro Crew keeps a **warm session pool**, and a running `kiro-cli acp`
-subprocess caches its tokens and tool list **in memory** — the file on disk
-changing does not reach a session that is already alive
-([../reference/kiro-cli/mcp/oauth-token-storage.md](../reference/kiro-cli/mcp/oauth-token-storage.md),
-caveats 2 and 5). So after authenticating:
+On KAS, a sign-in started from a chat resets that server in the same session
+(`_kiro/mcp/resetServer` with OAuth), so its tools usually appear without a new
+chat. If they stay missing after authenticating:
 
 1. **Drain the warm pool, or restart the gateway.** Do this *first*.
 2. **Then** start a fresh chat / session.
+
+With MCP sign-in saving off (`agent.kas_persist_mcp_sign_in`), a grant the
+engine holds only in memory does not survive a drain or restart: use the chat
+you authorized from instead, or sign in again in the fresh one.
 
 **A new chat on its own is not enough, and this is the step that looks like the
 sign-in failed.** "New session" does not imply "new process": a new session
